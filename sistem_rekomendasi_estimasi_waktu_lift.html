@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sistem Rekomendasi & Estimasi Lift • Supabase</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased selection:bg-indigo-500 selection:text-white">
+
+    <!-- Header Utama -->
+    <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-800">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white font-extrabold text-lg shadow-lg shadow-indigo-500/20">
+                    ⇅
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-white leading-tight">Sistem Rekomendasi & Estimasi Lift</h1>
+                    <p class="text-xs text-slate-400">Perbandingan Waktu Tiba (Ganjil & Genap) • Supabase DB & Realtime</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Indikator Lift Kosong -->
+                <div class="px-3 py-1.5 rounded-xl bg-slate-800/90 border border-slate-700 text-xs flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span class="text-slate-300">Lift Kosong:</span>
+                    <strong id="emptyLiftCount" class="text-emerald-400 font-mono text-sm">3</strong>
+                    <span class="text-slate-500">/ 4</span>
+                </div>
+
+                <!-- Badge Status Koneksi Supabase -->
+                <div id="supabaseStatusBadge"
+                    class="px-3 py-1.5 rounded-xl bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                    <span id="supabaseStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span id="supabaseStatusText">Menghubungkan Supabase...</span>
+                </div>
+
+                <!-- Tombol Acak / Perbarui Posisi Lift -->
+                <button id="resetSimBtn" type="button" onclick="randomizeElevatorPositions()"
+                    class="px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-xs font-semibold text-indigo-300 transition cursor-pointer">
+                    ↻ Perbarui Posisi Lift
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- Kotak Notifikasi / Alert -->
+        <div id="alertBox" class="hidden px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium transition-all"></div>
+
+        <!-- Bagian 1: Status 4 Unit Lift (Ganjil & Genap) -->
+        <section class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-white">Status & Posisi 4 Unit Lift Saat Ini</h2>
+                    <p class="text-xs text-slate-400">Lift A & B melayani Lantai Ganjil • Lift C & D melayani Lantai Genap • Lantai 1 (Lobi) untuk semua lift.</p>
+                </div>
+                <span id="lastSyncLabel" class="text-[11px] text-slate-500">Siap digunakan</span>
+            </div>
+
+            <div id="elevatorStatusGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Diisi oleh JavaScript -->
+            </div>
+        </section>
+
+        <!-- Bagian 2: Panel Pengguna (Login/Register & Rekomendasi Waktu Estimasi) + Akses Berlangsung -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- Kolom Kiri (7 kolom): Autentikasi & Rekomendasi Estimasi -->
+            <section class="lg:col-span-7 space-y-3">
+                <div>
+                    <h2 class="text-sm sm:text-base font-bold text-white">Panel Pengguna & Perbandingan Estimasi</h2>
+                    <p class="text-xs text-slate-400">Masuk ke akun Anda untuk membandingkan estimasi waktu tiba setiap unit lift ke lantai tujuan.</p>
+                </div>
+                <div id="userPanelContainer">
+                    <!-- Diisi oleh JavaScript -->
+                </div>
+            </section>
+
+            <!-- Kolom Kanan (5 kolom): Akses Lift yang Sedang Berlangsung Antar Pengguna -->
+            <section class="lg:col-span-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-white">Akses Lift Berlangsung</h2>
+                        <p class="text-xs text-slate-400">Memengaruhi perhitungan antrian & waktu tunggu.</p>
+                    </div>
+                    <span id="activeQueueCount" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-xs font-mono text-indigo-300">0 Aktif</span>
+                </div>
+
+                <div id="activeLogsContainer" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5 min-h-[220px]">
+                    <!-- Diisi oleh JavaScript -->
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-900 py-4 px-4 text-center text-[11px] text-slate-500">
+        Sistem Rekomendasi Independen (Tidak terhubung ke kontrol mekanik lift gedung) • Menggunakan penyimpanan & Realtime Supabase
+    </footer>
+
+    <!-- Logika Aplikasi Utama -->
+    <script>
+        // =========================================================================
+        // KONFIGURASI SUPABASE LANGSUNG DI DALAM KODE
+        // Ganti nilai di bawah ini dengan Project URL & Anon Key dari dashboard Supabase Anda
+        // =========================================================================
+        const SUPABASE_URL = 'https://ssuzngmjczgrhifqupwq.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNzdXpuZ21qY3pncmhpZnF1cHdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4ODY5NzcsImV4cCI6MjExMjQ2Mjk3N30.9C97JtffQ5nQ3w0ao6IZpqYn5TA8tNHjtDbJFqe9IA8';
+
+        const TOTAL_FLOORS = 10;
+        const SECONDS_PER_FLOOR = 3;
+        const DOOR_STOP_PENALTY_SEC = 5;
+        const QUEUE_PENALTY_PER_USER_SEC = 8;
+
+        let supabaseClient = null;
+        let realtimeChannel = null;
+        const state = { elevators: [], activeLogs: [], user: null };
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[character]);
+        }
+
+        function showAlert(message, type = 'info') {
+            const box = document.getElementById('alertBox');
+            const styles = {
+                info: 'bg-indigo-950/70 border-indigo-800 text-indigo-200',
+                success: 'bg-emerald-950/70 border-emerald-800 text-emerald-200',
+                error: 'bg-rose-950/70 border-rose-800 text-rose-200'
+            };
+            box.className = `px-4 py-3 rounded-xl border text-xs sm:text-sm font-medium ${styles[type] || styles.info}`;
+            box.textContent = message;
+            box.classList.remove('hidden');
+        }
+
+        function updateSupabaseBadge(status, message) {
+            const dot = document.getElementById('supabaseStatusDot');
+            const text = document.getElementById('supabaseStatusText');
+            const styles = {
+                connected: 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse',
+                connecting: 'w-2 h-2 rounded-full bg-amber-400 animate-pulse',
+                error: 'w-2 h-2 rounded-full bg-rose-400'
+            };
+            dot.className = styles[status] || styles.error;
+            text.textContent = message;
+        }
+
+        function formatDuration(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = seconds % 60;
+            return minutes ? `${minutes} m ${remainingSeconds} dtk` : `${remainingSeconds} dtk`;
+        }
+
+        function renderElevators() {
+            const grid = document.getElementById('elevatorStatusGrid');
+            const emptyCount = state.elevators.filter((elevator) => elevator.status === 'idle').length;
+            document.getElementById('emptyLiftCount').textContent = String(emptyCount);
+            if (!state.elevators.length) {
+                grid.innerHTML = '<p class="col-span-full text-sm text-slate-400">Belum ada data lift di tabel elevators.</p>';
+                return;
+            }
+
+            grid.innerHTML = state.elevators.map((elevator) => {
+                const busy = elevator.status === 'busy';
+                const category = elevator.category === 'odd' ? 'Lantai ganjil' : 'Lantai genap';
+                return `
+                    <article class="rounded-2xl border ${busy ? 'border-amber-800/70 bg-amber-950/20' : 'border-slate-800 bg-slate-900'} p-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div><h3 class="font-bold text-white">${escapeHtml(elevator.name)}</h3><p class="mt-1 text-[11px] text-slate-400">${category} + lobi</p></div>
+                            <span class="rounded-lg px-2 py-1 text-[10px] font-semibold ${busy ? 'bg-amber-900/60 text-amber-300' : 'bg-emerald-900/50 text-emerald-300'}">${busy ? 'Sedang digunakan' : 'Kosong'}</span>
+                        </div>
+                        <div class="mt-4 flex items-end justify-between">
+                            <div><p class="text-[11px] text-slate-400">Posisi</p><p class="font-mono text-2xl font-bold">${Number(elevator.current_floor)}<span class="ml-1 text-xs font-normal text-slate-400">/ ${TOTAL_FLOORS}</span></p></div>
+                            <p class="text-xs text-slate-300">${elevator.direction === 'up' ? '↑ Naik' : elevator.direction === 'down' ? '↓ Turun' : '• Diam'}</p>
+                        </div>
+                    </article>`;
+            }).join('');
+        }
+
+        function renderActiveLogs() {
+            const container = document.getElementById('activeLogsContainer');
+            const logs = state.activeLogs.filter((log) => log.status === 'active');
+            document.getElementById('activeQueueCount').textContent = `${logs.length} Aktif`;
+            if (!logs.length) {
+                container.innerHTML = '<p class="py-8 text-center text-xs text-slate-500">Belum ada akses lift yang berlangsung.</p>';
+                return;
+            }
+
+            container.innerHTML = logs.map((log) => {
+                const ownLog = state.user && String(log.user_id) === state.user.id;
+                return `
+                    <article class="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                        <div class="flex items-start justify-between gap-2">
+                            <div><p class="text-xs font-semibold text-white">${escapeHtml(log.user_name)} <span class="font-normal text-slate-400">• ${escapeHtml(log.lift_name)}</span></p>
+                            <p class="mt-1 text-[11px] text-slate-400">Lantai ${Number(log.origin_floor)} → ${Number(log.target_floor)} · estimasi ${formatDuration(Number(log.eta_seconds))}</p></div>
+                            ${ownLog ? `<button type="button" data-complete-log="${escapeHtml(log.id)}" class="shrink-0 rounded-lg border border-emerald-800 px-2 py-1 text-[10px] font-semibold text-emerald-300 hover:bg-emerald-950">Selesai</button>` : ''}
+                        </div>
+                    </article>`;
+            }).join('');
+            container.querySelectorAll('[data-complete-log]').forEach((button) => {
+                button.addEventListener('click', () => completeAccess(button.dataset.completeLog));
+            });
+        }
+
+        function floorOptions() {
+            return Array.from({ length: TOTAL_FLOORS }, (_, index) =>
+                `<option value="${index + 1}">Lantai ${index + 1}${index === 0 ? ' (Lobi)' : ''}</option>`
+            ).join('');
+        }
+
+        function applyAuthenticatedUser(user) {
+            state.user = user;
+            renderUserPanel();
+            renderActiveLogs();
+            document.getElementById('resetSimBtn').disabled = !state.user;
+        }
+
+        function renderUserPanel() {
+            const container = document.getElementById('userPanelContainer');
+            if (!state.user) {
+                container.innerHTML = `
+                    <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-4">
+                        <form id="loginForm" class="space-y-3">
+                            <h3 class="text-sm font-bold text-white">Masuk</h3>
+                            <input name="email" type="email" autocomplete="email" required placeholder="Email" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500">
+                            <input name="password" type="password" autocomplete="current-password" required placeholder="Kata sandi" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500">
+                            <button type="submit" class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">Masuk dengan Supabase</button>
+                        </form>
+                        <div id="authHelp" class="hidden rounded-xl border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200"></div>
+                        <details class="border-t border-slate-800 pt-3">
+                            <summary class="cursor-pointer text-xs font-semibold text-slate-300">Belum punya akun? Daftar</summary>
+                            <form id="registerForm" class="mt-3 space-y-3">
+                                <input name="name" type="text" autocomplete="name" required placeholder="Nama" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500">
+                                <input name="email" type="email" autocomplete="email" required placeholder="Email" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500">
+                                <input name="password" type="password" autocomplete="new-password" minlength="6" required placeholder="Kata sandi (minimal 6 karakter)" class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-indigo-500">
+                                <button type="submit" class="w-full rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800">Daftar</button>
+                            </form>
+                        </details>
+                    </div>`;
+                document.getElementById('loginForm').addEventListener('submit', login);
+                document.getElementById('registerForm').addEventListener('submit', register);
+                return;
+            }
+
+            const displayName = state.user.user_metadata?.full_name || state.user.email || 'Pengguna';
+            container.innerHTML = `
+                <div class="rounded-2xl border border-slate-800 bg-slate-900 p-4 space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <div><p class="text-[11px] text-slate-400">Masuk sebagai</p><p class="text-sm font-semibold text-white">${escapeHtml(displayName)}</p></div>
+                        <button id="logoutBtn" type="button" class="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">Keluar</button>
+                    </div>
+                    <form id="estimateForm" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="text-xs text-slate-300">Lantai asal
+                                <select name="origin" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">${floorOptions()}</select>
+                            </label>
+                            <label class="text-xs text-slate-300">Lantai tujuan
+                                <select name="target" required class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white">${floorOptions()}</select>
+                            </label>
+                        </div>
+                        <button class="w-full rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">Bandingkan estimasi</button>
+                    </form>
+                    <div id="recommendationResults" class="space-y-2"></div>
+                </div>`;
+            document.getElementById('logoutBtn').addEventListener('click', logout);
+            document.getElementById('estimateForm').addEventListener('submit', showRecommendations);
+        }
+
+        async function login(event) {
+            event.preventDefault();
+            const button = event.currentTarget.querySelector('button[type="submit"]');
+            const originalLabel = button.textContent;
+            button.disabled = true;
+            button.textContent = 'Sedang masuk...';
+            try {
+                const form = new FormData(event.currentTarget);
+                const { data, error } = await supabaseClient.auth.signInWithPassword({
+                    email: form.get('email'), password: form.get('password')
+                });
+                if (error) {
+                    showAlert(`Gagal masuk: ${error.message}`, 'error');
+                    if (/email not confirmed/i.test(error.message)) {
+                        showEmailConfirmationHelp(form.get('email'));
+                    }
+                } else {
+                    if (data.session?.user) applyAuthenticatedUser(data.session.user);
+                    showAlert('Berhasil masuk.', 'success');
+                }
+            } catch (error) {
+                showAlert(`Tidak dapat menghubungi Supabase Auth: ${error.message}`, 'error');
+            } finally {
+                button.disabled = false;
+                button.textContent = originalLabel;
+            }
+        }
+
+        async function register(event) {
+            event.preventDefault();
+            const button = event.currentTarget.querySelector('button[type="submit"]');
+            const originalLabel = button.textContent;
+            button.disabled = true;
+            button.textContent = 'Mendaftarkan...';
+            try {
+                const form = new FormData(event.currentTarget);
+                const { data, error } = await supabaseClient.auth.signUp({
+                    email: form.get('email'),
+                    password: form.get('password'),
+                    options: { data: { full_name: form.get('name') } }
+                });
+                if (error) {
+                    const rateLimited = /security purposes|rate limit|after \d+ seconds/i.test(error.message);
+                    showAlert(
+                        rateLimited
+                            ? `Pendaftaran dibatasi sementara oleh Supabase. ${error.message} Tunggu sesuai waktu tersebut sebelum mencoba lagi.`
+                            : `Pendaftaran gagal: ${error.message}`,
+                        'error'
+                    );
+                } else if (!data.session) {
+                    showAlert('Akun dibuat. Periksa email untuk konfirmasi sebelum masuk.', 'success');
+                    showEmailConfirmationHelp(form.get('email'));
+                } else {
+                    if (data.session?.user) applyAuthenticatedUser(data.session.user);
+                    showAlert('Akun berhasil dibuat dan Anda sudah masuk.', 'success');
+                }
+            } catch (error) {
+                showAlert(`Tidak dapat menghubungi Supabase Auth: ${error.message}`, 'error');
+            } finally {
+                button.disabled = false;
+                button.textContent = originalLabel;
+            }
+        }
+
+        function showEmailConfirmationHelp(email) {
+            const help = document.getElementById('authHelp');
+            if (!help) return;
+            help.className = 'rounded-xl border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200 space-y-2';
+            help.replaceChildren();
+
+            const message = document.createElement('p');
+            message.textContent = 'Email akun ini belum dikonfirmasi. Periksa kotak masuk/spam, atau kirim ulang tautan konfirmasi.';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'font-semibold underline underline-offset-2 hover:text-white';
+            button.textContent = 'Kirim ulang email konfirmasi';
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                button.textContent = 'Mengirim...';
+                try {
+                    const { error } = await supabaseClient.auth.resend({ type: 'signup', email });
+                    if (error) showAlert(`Gagal mengirim ulang konfirmasi: ${error.message}`, 'error');
+                    else showAlert('Email konfirmasi dikirim ulang. Periksa juga folder spam.', 'success');
+                } catch (error) {
+                    showAlert(`Tidak dapat menghubungi Supabase Auth: ${error.message}`, 'error');
+                } finally {
+                    button.disabled = false;
+                    button.textContent = 'Kirim ulang email konfirmasi';
+                }
+            });
+            help.append(message, button);
+        }
+
+        async function logout() {
+            const { error } = await supabaseClient.auth.signOut();
+            if (error) showAlert(`Gagal keluar: ${error.message}`, 'error');
+        }
+
+        function servesFloor(elevator, floor) {
+            return floor === 1 || (elevator.category === 'odd' ? floor % 2 === 1 : floor % 2 === 0);
+        }
+
+        function showRecommendations(event) {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const origin = Number(form.get('origin'));
+            const target = Number(form.get('target'));
+            const results = document.getElementById('recommendationResults');
+            if (origin === target) {
+                results.innerHTML = '<p class="text-xs text-amber-300">Lantai asal dan tujuan harus berbeda.</p>';
+                return;
+            }
+
+            const candidates = state.elevators
+                .filter((elevator) => servesFloor(elevator, origin) && servesFloor(elevator, target))
+                .map((elevator) => {
+                    const queue = state.activeLogs.filter((log) => log.status === 'active' && log.lift_id === elevator.id).length;
+                    const wait = Math.abs(Number(elevator.current_floor) - origin) * SECONDS_PER_FLOOR
+                        + queue * QUEUE_PENALTY_PER_USER_SEC;
+                    const eta = wait + Math.abs(target - origin) * SECONDS_PER_FLOOR + DOOR_STOP_PENALTY_SEC * 2;
+                    return { elevator, eta, wait, queue };
+                })
+                .sort((left, right) => left.eta - right.eta);
+
+            if (!candidates.length) {
+                results.innerHTML = '<p class="text-xs text-amber-300">Tidak ada lift yang melayani kombinasi lantai tersebut.</p>';
+                return;
+            }
+            results.innerHTML = '<p class="text-xs font-semibold text-slate-300">Urutan rekomendasi (estimasi sampai tujuan)</p>'
+                + candidates.map(({ elevator, eta, wait, queue }, index) => `
+                    <div class="flex items-center justify-between gap-2 rounded-xl border ${index === 0 ? 'border-indigo-700 bg-indigo-950/30' : 'border-slate-800 bg-slate-950/50'} p-3">
+                        <div><p class="text-xs font-semibold text-white">${index === 0 ? '★ ' : ''}${escapeHtml(elevator.name)} · ${formatDuration(eta)}</p>
+                        <p class="mt-1 text-[10px] text-slate-400">Tunggu ${formatDuration(wait)} · ${queue} antrean aktif</p></div>
+                        <button type="button" data-use-lift="${escapeHtml(elevator.id)}" data-eta="${eta}" class="shrink-0 rounded-lg bg-indigo-600 px-3 py-2 text-[10px] font-semibold text-white hover:bg-indigo-500">Pilih</button>
+                    </div>`).join('');
+            results.querySelectorAll('[data-use-lift]').forEach((button) => {
+                button.addEventListener('click', () => startAccess(button.dataset.useLift, origin, target, Number(button.dataset.eta)));
+            });
+        }
+
+        async function startAccess(liftId, origin, target, eta) {
+            const elevator = state.elevators.find((item) => item.id === liftId);
+            if (!elevator || !state.user) return;
+            const userName = state.user.user_metadata?.full_name || state.user.email || 'Pengguna';
+            const { error: insertError } = await supabaseClient.from('lift_access_logs').insert({
+                user_id: state.user.id, user_name: userName, lift_id: elevator.id, lift_name: elevator.name,
+                origin_floor: origin, target_floor: target, eta_seconds: eta, status: 'active'
+            });
+            if (insertError) {
+                showAlert(`Gagal menyimpan akses lift: ${insertError.message}`, 'error');
+                return;
+            }
+
+            const direction = target > Number(elevator.current_floor) ? 'up' : target < Number(elevator.current_floor) ? 'down' : 'idle';
+            const { error: updateError } = await supabaseClient.from('elevators')
+                .update({ status: 'busy', direction, updated_at: new Date().toISOString() })
+                .eq('id', elevator.id);
+            if (updateError) {
+                showAlert(`Akses tercatat, tetapi status lift gagal diperbarui: ${updateError.message}`, 'error');
+                await syncFromSupabase();
+                return;
+            }
+            showAlert(`Akses ${elevator.name} berhasil dicatat.`, 'success');
+            await syncFromSupabase();
+        }
+
+        async function completeAccess(logId) {
+            const log = state.activeLogs.find((item) => item.id === logId);
+            if (!log || !state.user || String(log.user_id) !== state.user.id) return;
+            const { error } = await supabaseClient.from('lift_access_logs')
+                .update({ status: 'completed' }).eq('id', log.id).eq('user_id', state.user.id);
+            if (error) {
+                showAlert(`Gagal menyelesaikan akses: ${error.message}`, 'error');
+                return;
+            }
+
+            const anotherActiveLog = state.activeLogs.some((item) =>
+                item.id !== log.id && item.lift_id === log.lift_id && item.status === 'active'
+            );
+            if (!anotherActiveLog) {
+                const { error: elevatorError } = await supabaseClient.from('elevators')
+                    .update({
+                        current_floor: Number(log.target_floor), status: 'idle', direction: 'idle',
+                        updated_at: new Date().toISOString()
+                    }).eq('id', log.lift_id);
+                if (elevatorError) {
+                    showAlert(`Akses selesai, tetapi posisi lift gagal diperbarui: ${elevatorError.message}`, 'error');
+                    await syncFromSupabase();
+                    return;
+                }
+            }
+            showAlert('Akses lift selesai.', 'success');
+            await syncFromSupabase();
+        }
+
+        async function syncFromSupabase() {
+            const [elevatorsResult, logsResult] = await Promise.all([
+                supabaseClient.from('elevators').select('*').order('id'),
+                supabaseClient.from('lift_access_logs').select('*').eq('status', 'active').order('created_at', { ascending: false })
+            ]);
+            if (elevatorsResult.error) throw elevatorsResult.error;
+            if (logsResult.error) throw logsResult.error;
+            state.elevators = elevatorsResult.data || [];
+            state.activeLogs = logsResult.data || [];
+            renderElevators();
+            renderActiveLogs();
+            document.getElementById('lastSyncLabel').textContent = `Sinkron ${new Date().toLocaleTimeString('id-ID')}`;
+        }
+
+        function subscribeSupabaseRealtime() {
+            if (realtimeChannel) supabaseClient.removeChannel(realtimeChannel);
+            realtimeChannel = supabaseClient.channel('smartlift-live')
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'elevators' }, refreshFromRealtime)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'lift_access_logs' }, refreshFromRealtime)
+                .subscribe((status) => {
+                    if (status === 'SUBSCRIBED') updateSupabaseBadge('connected', 'Supabase Terhubung');
+                    if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                        updateSupabaseBadge('error', 'Realtime bermasalah');
+                        showAlert('Realtime tidak tersambung. Periksa publikasi supabase_realtime dan konfigurasi Supabase.', 'error');
+                    }
+                });
+        }
+
+        let refreshPending = false;
+        async function refreshFromRealtime() {
+            if (refreshPending) return;
+            refreshPending = true;
+            try {
+                await syncFromSupabase();
+            } catch (error) {
+                console.error('Supabase realtime sync error:', error);
+                showAlert(`Gagal menyinkronkan data: ${error.message}`, 'error');
+            } finally {
+                refreshPending = false;
+            }
+        }
+
+        async function randomizeElevatorPositions() {
+            const button = document.getElementById('resetSimBtn');
+            if (!supabaseClient || !state.user) {
+                showAlert('Masuk terlebih dahulu untuk memperbarui simulasi posisi lift.', 'error');
+                return;
+            }
+            button.disabled = true;
+            try {
+                const updates = state.elevators.map((elevator) => {
+                    const floors = Array.from({ length: TOTAL_FLOORS }, (_, index) => index + 1)
+                        .filter((floor) => floor === 1 || (elevator.category === 'odd' ? floor % 2 === 1 : floor % 2 === 0));
+                    const currentFloor = floors[Math.floor(Math.random() * floors.length)];
+                    return supabaseClient.from('elevators')
+                        .update({ current_floor: currentFloor, updated_at: new Date().toISOString() }).eq('id', elevator.id);
+                });
+                const results = await Promise.all(updates);
+                const failed = results.find((result) => result.error);
+                if (failed) throw failed.error;
+                await syncFromSupabase();
+                showAlert('Posisi simulasi lift berhasil diperbarui.', 'success');
+            } catch (error) {
+                showAlert(`Gagal memperbarui posisi lift: ${error.message}`, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function initSupabaseClient() {
+            const configured = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(SUPABASE_URL)
+                && SUPABASE_ANON_KEY && !SUPABASE_ANON_KEY.includes('GANTI');
+            if (!configured || !window.supabase?.createClient) {
+                updateSupabaseBadge('error', 'Konfigurasi Supabase belum tersedia');
+                showAlert('Supabase belum dapat diinisialisasi. Pastikan URL, anon key, dan koneksi CDN Supabase benar.', 'error');
+                return;
+            }
+
+            updateSupabaseBadge('connecting', 'Menghubungkan Supabase...');
+            supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            try {
+                await syncFromSupabase();
+                subscribeSupabaseRealtime();
+                const { data, error } = await supabaseClient.auth.getSession();
+                if (error) throw error;
+                applyAuthenticatedUser(data.session?.user || null);
+                supabaseClient.auth.onAuthStateChange((_event, session) => {
+                    applyAuthenticatedUser(session?.user || null);
+                });
+            } catch (error) {
+                console.error('Supabase initialization error:', error);
+                const permissionDenied = /permission denied|row-level security|not allowed/i.test(error.message || '');
+                updateSupabaseBadge('error', permissionDenied ? 'Periksa hak akses tabel' : 'Gagal terhubung ke Supabase');
+                const message = permissionDenied
+                    ? `Supabase merespons, tetapi izin tabel ditolak: ${error.message}. Jalankan GRANT dan policy RLS yang sesuai untuk tabel elevators dan lift_access_logs.`
+                    : `Koneksi Supabase gagal: ${error.message}`;
+                showAlert(message, 'error');
+            }
+        }
+
+        document.getElementById('resetSimBtn').addEventListener('click', randomizeElevatorPositions);
+        document.getElementById('resetSimBtn').disabled = true;
+        renderUserPanel();
+        initSupabaseClient();
+    </script>
+</body>
+</html>
